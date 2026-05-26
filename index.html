@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Finance & Grocery Tracker</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Finance Hub">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 20px; background-color: #f8f9fa; color: #333; }
+        h1 { text-align: center; color: #2c3e50; }
+        .tab-navigation { display: flex; justify-content: space-around; background: #fff; padding: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .tab-btn { background: none; border: none; padding: 10px 20px; font-size: 16px; font-weight: bold; cursor: pointer; color: #7f8c8d; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: #2980b9; border-bottom: 3px solid #2980b9; }
+        .tab-content { display: none; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .tab-content.active { display: block; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: #fdfdfd; padding: 15px; border-radius: 6px; border: 1px solid #eef2f3; margin-bottom: 15px; }
+        label { display: block; margin-top: 10px; font-weight: 600; font-size: 14px; }
+        input, select, button { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { background-color: #2980b9; color: white; border: none; font-size: 16px; cursor: pointer; margin-top: 15px; font-weight: bold; }
+        button:hover { background-color: #2471a3; }
+        .btn-secondary { background-color: #7f8c8d; }
+        .btn-secondary:hover { background-color: #6c7a7d; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f2f2f2; }
+        .cheapest { background-color: #d4edda; color: #155724; font-weight: bold; }
+        .highlight-box { font-size: 14px; padding: 8px; margin-top: 5px; border-radius: 4px; }
+        .high-spend { background-color: #f8d7da; color: #721c24; }
+        .low-spend { background-color: #d4edda; color: #155724; }
+        .chart-container { position: relative; margin: auto; height: 220px; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <h1>📊 Personal Finance & Grocery Hub</h1>
+
+    <nav class="tab-navigation">
+        <button class="tab-btn active" onclick="switchTab('weekly')">Weekly Log</button>
+        <button class="tab-btn" onclick="switchTab('monthly')">Monthly Overview</button>
+        <button class="tab-btn" onclick="switchTab('grocery')">Grocery Log</button>
+        <button class="tab-btn" onclick="switchTab('price-finder')">Price Finder</button>
+    </nav>
+
+    <section id="weekly" class="tab-content active">
+        <h2>Weekly Spending</h2>
+        <div class="grid">
+            <div>
+                <form id="expense-form">
+                    <label>Description</label>
+                    <input type="text" id="exp-desc" placeholder="e.g., Petrol, Karak" required>
+                    <label>Amount (AED)</label>
+                    <input type="number" id="exp-amount" step="0.01" required>
+                    <label>Category</label>
+                    <select id="exp-cat">
+                        <option value="Food">Food & Drinks</option>
+                        <option value="Bills">Bills & Rent</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <label>Day of Week</label>
+                    <select id="exp-day">
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                        <option value="Sunday">Sunday</option>
+                    </select>
+                    <button type="submit">Log Expense</button>
+                </form>
+            </div>
+            <div>
+                <div class="card">
+                    <p><strong>Weekly Total:</strong> <span id="weekly-total">0.00</span> AED</p>
+                    <p><strong>Daily Average:</strong> <span id="daily-avg">0.00</span> AED</p>
+                    <div id="high-day-msg" class="highlight-box high-spend">Highest day: None</div>
+                    <div id="low-day-msg" class="highlight-box low-spend">Lowest day: None</div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <h3>Weekly Expense Log</h3>
+        <table>
+            <thead>
+                <tr><th>Description</th><th>Category</th><th>Day</th><th>Amount</th></tr>
+            </thead>
+            <tbody id="weekly-table-body"></tbody>
+        </table>
+    </section>
+
+    <section id="monthly" class="tab-content">
+        <h2>Monthly Summary</h2>
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <label>Enter Monthly Income (AED)</label>
+                    <input type="number" id="monthly-income" placeholder="e.g., 15000" oninput="calculateMonthly()">
+                </div>
+                <div class="card">
+                    <h3>Financial Status</h3>
+                    <p>Total Income: <span id="total-inc-disp">0.00</span> AED</p>
+                    <p>Total Spent: <span id="total-out-disp">0.00</span> AED</p>
+                    <p><strong>Remaining Balance:</strong> <span id="rem-balance">0.00</span> AED</p>
+                </div>
+            </div>
+            <div>
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top: 20px;">
+             <h3>🔐 Data Backup Vault</h3>
+             <p style="font-size: 13px; color: #666;">Keep your logs completely safe. Download a manual backup to your iPhone files anytime.</p>
+             <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 10px;">
+                 <button onclick="exportDataData()" class="btn-secondary" style="margin-top:0;">Download Backup</button>
+                 <div>
+                     <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importDataData(this)">
+                     <button onclick="document.getElementById('importFile').click()" class="btn-secondary" style="margin-top:0;">Upload Backup</button>
+                 </div>
+             </div>
+         </div>
+    </section>
+
+    <section id="grocery" class="tab-content">
+        <h2>Log Grocery Items</h2>
+        <form id="grocery-form">
+            <div class="grid">
+                <div>
+                    <label>Product Name</label>
+                    <input type="text" id="groc-name" placeholder="e.g., Milk, Eggs" required>
+                    <label>Store</label>
+                    <input type="text" id="groc-store" placeholder="e.g., Carrefour, Lulu" required>
+                </div>
+                <div>
+                    <label>Price (AED)</label>
+                    <input type="number" id="groc-price" step="0.01" required>
+                    <label>Date</label>
+                    <input type="date" id="groc-date" required>
+                </div>
+            </div>
+            <button type="submit">Add Grocery Item</button>
+        </form>
+        
+        <h3>Recent Logs</h3>
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Store</th><th>Price</th><th>Date</th></tr>
+            </thead>
+            <tbody id="grocery-table-body"></tbody>
+        </table>
+    </section>
+
+    <section id="price-finder" class="tab-content">
+        <h2>Smart Price Finder</h2>
+        <label>Search Product</label>
+        <input type="text" id="price-search" placeholder="Type a product name to find the best deal..." oninput="searchPrices()">
+        
+        <table>
+            <thead>
+                <tr><th>Product</th><th>Best Store</th><th>Best Price</th><th>Potential Savings</th></tr>
+            </thead>
+            <tbody id="finder-table-body"></tbody>
+        </table>
+    </section>
+
+    <script>
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            
+            const clickedButton = Array.from(document.querySelectorAll('.tab-btn')).find(btn => btn.getAttribute('onclick').includes(tabId));
+            if (clickedButton) {
+                clickedButton.classList.add('active');
+            }
+        }
+
+        let weeklyExpenses = JSON.parse(localStorage.getItem('weeklyExpenses')) || [];
+        let groceryItems = JSON.parse(localStorage.getItem('groceryItems')) || [];
+        
+        let weeklyChartInstance = null;
+        let monthlyChartInstance = null;
+
+        // --- BACKUP MANAGEMENT FUNCTIONALITY ---
+        function exportDataData() {
+            const dataToExport = {
+                expenses: weeklyExpenses,
+                groceries: groceryItems,
+                income: document.getElementById('monthly-income').value
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToExport));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "finance_hub_backup.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importDataData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported.expenses) {
+                        weeklyExpenses = imported.expenses;
+                        localStorage.setItem('weeklyExpenses', JSON.stringify(weeklyExpenses));
+                    }
+                    if (imported.groceries) {
+                        groceryItems = imported.groceries;
+                        localStorage.setItem('groceryItems', JSON.stringify(groceryItems));
+                    }
+                    if (imported.income) {
+                        document.getElementById('monthly-income').value = imported.income;
+                    }
+                    alert("Backup restored successfully!");
+                    updateWeeklyUI();
+                    updateGroceryTable();
+                } catch (err) {
+                    alert("Invalid backup file format.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- SUBMITTING WEEKLY EXPENSES ---
+        document.getElementById('expense-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const desc = document.getElementById('exp-desc').value;
+            const amount = parseFloat(document.getElementById('exp-amount').value);
+            const category = document.getElementById('exp-cat').value;
+            const day = document.getElementById('exp-day').value;
+
+            weeklyExpenses.push({ desc, amount, category, day });
+            localStorage.setItem('weeklyExpenses', JSON.stringify(weeklyExpenses));
+            
+            this.reset();
+            updateWeeklyUI();
+        });
+
+        function updateWeeklyTable() {
+            const tbody = document.getElementById('weekly-table-body');
+            tbody.innerHTML = '';
+            weeklyExpenses.slice().reverse().forEach(item => {
+                tbody.innerHTML += `<tr>
+                    <td>${item.desc}</td>
+                    <td>${item.category || 'Other'}</td>
+                    <td>${item.day}</td>
+                    <td>${item.amount.toFixed(2)} AED</td>
+                </tr>`;
+            });
+        }
+
+        // --- SUBMITTING GROCERY LOG ---
+        document.getElementById('grocery-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('groc-name').value.trim().toLowerCase();
+            const store = document.getElementById('groc-store').value;
+            const price = parseFloat(document.getElementById('groc-price').value);
+            const date = document.getElementById('groc-date').value;
+
+            groceryItems.push({ name, store, price, date });
+            localStorage.setItem('groceryItems', JSON.stringify(groceryItems));
+
+            this.reset();
+            updateGroceryTable();
+            searchPrices();
+        });
+
+        function updateGroceryTable() {
+            const tbody = document.getElementById('grocery-table-body');
+            tbody.innerHTML = '';
+            groceryItems.slice().reverse().forEach(item => {
+                tbody.innerHTML += `<tr>
+                    <td style="text-transform: capitalize;">${item.name}</td>
+                    <td>${item.store}</td>
+                    <td>${item.price.toFixed(2)} AED</td>
+                    <td>${item.date}</td>
+                </tr>`;
+            });
+        }
+
+        // --- SMART PRICE FINDER LOGIC ---
+        function searchPrices() {
+            const query = document.getElementById('price-search').value.trim().toLowerCase();
+            const tbody = document.getElementById('finder-table-body');
+            tbody.innerHTML = '';
+
+            if(!query) return;
+
+            const matches = groceryItems.filter(item => item.name.includes(query));
+
+            if(matches.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No history found for this product.</td></tr>`;
+                return;
+            }
+
+            let cheapestItem = matches[0];
+            let mostExpensivePrice = matches[0].price;
+
+            matches.forEach(item => {
+                if(item.price < cheapestItem.price) cheapestItem = item;
+                if(item.price > mostExpensivePrice) mostExpensivePrice = item.price;
+            });
+
+            const savings = mostExpensivePrice - cheapestItem.price;
+
+            tbody.innerHTML = `<tr class="cheapest">
+                <td style="text-transform: capitalize;">${cheapestItem.name}</td>
+                <td>${cheapestItem.store}</td>
+                <td>${cheapestItem.price.toFixed(2)} AED</td>
+                <td>${savings.toFixed(2)} AED (vs max price)</td>
+            </tr>`;
+        }
+
+        // --- CALCULATE WEEKLY MATH & CHARTS ---
+        function updateWeeklyUI() {
+            let total = 0;
+            let dayTotals = { Monday: 0, Tuesday: 0, Wednesday: 0, Thursday: 0, Friday: 0, Saturday: 0, Sunday: 0 };
+            let catTotals = { Food: 0, Bills: 0, Entertainment: 0, Other: 0 };
+
+            weeklyExpenses.forEach(e => {
+                total += e.amount;
+                if (dayTotals[e.day] !== undefined) dayTotals[e.day] += e.amount;
+                if (catTotals[e.category] !== undefined) catTotals[e.category] += e.amount;
+            });
+
+            document.getElementById('weekly-total').textContent = total.toFixed(2);
+            document.getElementById('daily-avg').textContent = (total / 7).toFixed(2);
+            
+            let days = Object.keys(dayTotals);
+            let maxDay = days[0], minDay = days[0];
+            let maxAmt = dayTotals[days[0]], minAmt = dayTotals[days[0]];
+
+            days.forEach(day => {
+                if (dayTotals[day] > maxAmt) { maxAmt = dayTotals[day]; maxDay = day; }
+                if (dayTotals[day] < minAmt) { minAmt = dayTotals[day]; minDay = day; }
+            });
+
+            document.getElementById('high-day-msg').textContent = total > 0 ? `Highest day: ${maxDay} (${maxAmt.toFixed(2)} AED)` : "Highest day: None";
+            document.getElementById('low-day-msg').textContent = total > 0 ? `Lowest day: ${minDay} (${minAmt.toFixed(2)} AED)` : "Lowest day: None";
+
+            updateWeeklyTable();
+            calculateMonthly(catTotals);
+            renderWeeklyChart(dayTotals, maxDay, minDay);
+        }
+
+        // --- CALCULATE MONTHLY MATH & DONUT CHART ---
+        function calculateMonthly(catTotals) {
+            if (!catTotals) {
+                catTotals = { Food: 0, Bills: 0, Entertainment: 0, Other: 0 };
+                weeklyExpenses.forEach(e => {
+                    if (catTotals[e.category] !== undefined) catTotals[e.category] += e.amount;
+                });
+            }
+
+            const income = parseFloat(document.getElementById('monthly-income').value) || 0;
+            let totalSpent = 0;
+            weeklyExpenses.forEach(e => totalSpent += e.amount);
+
+            document.getElementById('total-inc-disp').textContent = income.toFixed(2);
+            document.getElementById('total-out-disp').textContent = totalSpent.toFixed(2);
+            document.getElementById('rem-balance').textContent = (income - totalSpent).toFixed(2);
+
+            renderMonthlyChart(catTotals);
+        }
+
+        // --- RENDER VISUAL BAR CHART ---
+        function renderWeeklyChart(dayData, maxDay, minDay) {
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            const labels = Object.keys(dayData);
+            const dataValues = Object.values(dayData);
+
+            const backgroundColors = labels.map(day => {
+                if (dayData[day] === 0) return 'rgba(201, 203, 207, 0.5)';
+                if (day === maxDay) return 'rgba(255, 99, 132, 0.8)'; 
+                if (day === minDay) return 'rgba(75, 192, 192, 0.8)'; 
+                return 'rgba(54, 162, 235, 0.5)'; 
+            });
+
+            if (weeklyChartInstance) weeklyChartInstance.destroy();
+
+            weeklyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Daily Spend (AED)',
+                        data: dataValues,
+                        backgroundColor: backgroundColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // --- RENDER VISUAL DONUT CHART ---
+        function renderMonthlyChart(catData) {
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+
+            monthlyChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(catData),
+                    datasets: [{
+                        data: Object.values(catData),
+                        backgroundColor: ['#ffcd56', '#ff6384', '#36a2eb', '#4bc0c0']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // Run on startup
+        updateWeeklyUI();
+        updateGroceryTable();
+    </script>
+</body>
+</html>
